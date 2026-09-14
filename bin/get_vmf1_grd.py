@@ -53,7 +53,7 @@ def runmain():
                 default=None)
 
 ##  download path
-            parser.add_argument(
+    parser.add_argument(
                 '-O',
                 '--outpur-dir',
                 action='store',
@@ -64,66 +64,61 @@ def runmain():
                 default=os.getcwd())
 
 ##  merge individual (hourly) files
-            parser.add_argument('-m',
-                    '--merge',
-                    action='store',
-                    required=False,
-                    help='Merge/concatenate individual grid files to this final grid file. This can be a filename optionaly including path (if not path is set, then the file will be created in cwd).',
-                    metavar='MERGED_FILE',
-                    dest='merge_to',
-                    default=None)
+    parser.add_argument('-m',
+            '--merge',
+            action='store',
+            required=False,
+            help='Merge/concatenate individual grid files to this final grid file. This can be a filename optionaly including path (if not path is set, then the file will be created in cwd).',
+            metavar='MERGED_FILE',
+            dest='merge_to',
+            default=None)
 
 ## allow forecast products to be used
-            parser.add_argument(
-                    '-f',
-                    '--allow-forecast',
-                    dest='allow_fc',
-                    action='store_true',
-                    help='If needed, allow the downloading of forecast VMF1 grid file(s)')
-
-            parser.add_argument(
-                    '--del-after-merge',
-                    dest='del_after_merge',
-                    action='store_true',
-                    help='Delete individual grid files after a successeful merge (aka only valid if \'--merge [MERGED_FILE]\' is set).')
+    parser.add_argument(
+            '-f',
+            '--allow-forecast',
+            dest='allow_fc',
+            action='store_true',
+            help='If needed, allow the downloading of forecast VMF1 grid file(s)')
+    parser.add_argument(
+            '--del-after-merge',
+            dest='del_after_merge',
+            action='store_true',
+            help='Delete individual grid files after a successeful merge (aka only valid if \'--merge [MERGED_FILE]\' is set).')
 
 ##  merge individual (hourly) files
-            parser.add_argument('-c',
-                    '--config-file',
-                    action='store',
-                    required=False,
-                    help='If you request forecast grid files, you need credentials to access the data; if you provide a CONFIG_FILE here, the program will try to parse lines: \'TUWIEN_VMF1_USER=\"username\" and TUWIEN_VMF1_PASS=\"mypassword\" \' and use the \"username\"  and \"mypassword\" credentials to access the forecast data center',
-                    metavar='CONFIG_FILE',
-                    dest='config_file',
-                    default=None)
-
-            parser.add_argument('-u',
-                    '--username',
-                    action='store',
-                    required=False,
-                    help='If you request forecast grid files, you need credentials to access the data; use this username to access the forecast data center. Note: this will overwite any \"username\" value found in the CONFIG_FILE (if you also specify one).',
-                    metavar='USERNAME',
-                    dest='username',
-                    default=None)
-
-            parser.add_argument('-p',
-                    '--password',
-                    action='store',
-                    required=False,
-                    help='If you request forecast grid files, you need credentials to access the data; use this password to access the forecast data center. Note: this will overwite any \"password\" value found in the CONFIG_FILE (if you also specify one). Note that if you have special characters in the password string (e.g. \"!\") it\'d be better to enclose the password string in singe quotes (e.g. -p \'my!pass\').',
-                    metavar='PASSWORD',
-                    dest='password',
-                    default=None)
-
-            parser.add_argument('--verbose',
-                    dest='verbose',
-                    action='store_true',
-                    help='Trigger verbose run (prints debug messages).')
+    parser.add_argument('-c',
+            '--config-file',
+            action='store',
+            required=False,
+            help='If you request forecast grid files, you need credentials to access the data; if you provide a CONFIG_FILE here, the program will try to parse lines: \'TUWIEN_VMF1_USER=\"username\" and TUWIEN_VMF1_PASS=\"mypassword\" \' and use the \"username\"  and \"mypassword\" credentials to access the forecast data center',
+            metavar='CONFIG_FILE',
+            dest='config_file',
+            default=None)
+    parser.add_argument('-u',
+            '--username',
+            action='store',
+            required=False,
+            help='If you request forecast grid files, you need credentials to access the data; use this username to access the forecast data center. Note: this will overwite any \"username\" value found in the CONFIG_FILE (if you also specify one).',
+            metavar='USERNAME',
+            dest='username',
+            default=None)
+    parser.add_argument('-p',
+            '--password',
+            action='store',
+            required=False,
+            help='If you request forecast grid files, you need credentials to access the data; use this password to access the forecast data center. Note: this will overwite any \"password\" value found in the CONFIG_FILE (if you also specify one). Note that if you have special characters in the password string (e.g. \"!\") it\'d be better to enclose the password string in singe quotes (e.g. -p \'my!pass\').',
+            metavar='PASSWORD',
+            dest='password',
+            default=None)
+    parser.add_argument('--verbose',
+            dest='verbose',
+            action='store_true',
+            help='Trigger verbose run (prints debug messages).')
 
     cmdargs = parser.parse_args()
     return vmf1.main(**vars(cmdargs))
 
 if __name__ == '__main__':
 
-    args = parser.parse_args()
     holdings = runmain()

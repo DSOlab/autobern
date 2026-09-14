@@ -36,13 +36,13 @@ import pybern.products.bernparsers.bern_out_parse as bparse
 import pybern.products.bernparsers.bern_addneq_parser as baddneq
 import pybern.products.bernparsers.bernsta as bsta
 import pybern.products.bernparsers.bernpcf as bpcf
-#import pybern.products.vmf1 as vmf1
+import pybern.products.vmf1 as vmf1
 import pybern.products.vmf3 as vmf3
 import pybern.products.bernbpe as bpe
 import pybern.products.atx2pcv as a2p
 from pybern.products.formats.rinex import Rinex
 
-VERSION='1.0-beta'
+VERSION='1.6-b66'
 
 ## path to crx2rnx program
 crx2rnx_dir='/home/bpe54/applications/RNXCMP_4.2.0_Linux_gcc_64bit/'
@@ -174,8 +174,8 @@ def products2dirs(product_dict, campaign_dir, dt, add2temp_files=True):
         ion: product_dict['ion']['local'] -> $P/ATM
         dcb: product_dict['dcb']['local'] -> $P/ORB and change filename to
              'P1C1YYMM.DCB'
-        vmf3: product_dict['vmf3']['local'] -> $P/GRD and change filename to
-             'VMFYYDDD0.GRD'
+           vmf1/vmf3: product_dict['vmf1'/'vmf3']['local'] -> $P/GRD and change
+               the filename to the format expected by the Bernese PCF.
     """
     gweek, gsow = pydt2gps(dt)
     gdow = sow2dow(gsow)
@@ -184,8 +184,6 @@ def products2dirs(product_dict, campaign_dir, dt, add2temp_files=True):
 #        'erp': {'target_dir': 'ORB', 'target_fn': 'COD{:}{:}.ERP'.format(gweek,  gdow)},
 #        'ion': {'target_dir': 'ATM', 'target_fn': 'COD{:}{:}.ION'.format(gweek,  gdow)},
 #        'dcb': {'target_dir': 'ORB', 'target_fn': 'P1C1{:}.DCB'.format(dt.strftime('%y%m'))},
-#        'vmf1': {'target_dir': 'GRD', 'target_fn': 'VMF{:}0.GRD'.format(dt.strftime('%y%j'))}}
-
     # derive orbit product base (e.g. COD0OPSFIN) from downloaded products if
     # available so we can keep the last-3-chars (FIN/ULT/RAP) variable
     orb_base = None
@@ -202,8 +200,11 @@ def products2dirs(product_dict, campaign_dir, dt, add2temp_files=True):
     rules_d = {'sp3': {'target_dir': 'ORB', 'target_fn': f'{orb_base}_{{:}}0.PRE'.format(dt.strftime('%Y%j'))},
         'erp': {'target_dir': 'ORB', 'target_fn': f'{orb_base}_{{:}}.ERP'.format(dt.strftime('%Y%j'))},
         'ion': {'target_dir': 'ATM', 'target_fn': 'HOI_{:}0.ION'.format(dt.strftime('%Y%j'))},
-        'dcb': {'target_dir': 'ORB', 'target_fn': f'{orb_base}_{{:}}0_OSB.BIA'.format(dt.strftime('%Y%j'))},
-        'vmf3': {'target_dir': 'GRD', 'target_fn': 'VMF3_{:}0.GRD'.format(dt.strftime('%Y%j'))}}
+        'dcb': {'target_dir': 'ORB', 'target_fn': f'{orb_base}_{{:}}0_OSB.BIA'.format(dt.strftime('%Y%j'))}}
+
+    vmf_product = 'vmf1' if 'vmf1' in product_dict else 'vmf3'
+    vmf_target = 'VMF1_{:}0.GRD'.format(dt.strftime('%Y%j')) if vmf_product == 'vmf1' else 'VMF3_{:}0.GRD'.format(dt.strftime('%Y%j'))
+    rules_d[vmf_product] = {'target_dir': 'GRD', 'target_fn': vmf_target}
 
     for ptype, rules in rules_d.items():
         ## original downloaded product
@@ -219,7 +220,7 @@ def products2dirs(product_dict, campaign_dir, dt, add2temp_files=True):
         ## replace/append in temp_files list
         if add2temp_files: update_temp_files(target, source)
 
-def prepare_products(dt, credentials_file, product_dict={}, product_dir=None, verbose=False, add2temp_files=True, repro20=False):
+def prepare_products(dt, credentials_file, product_dict={}, product_dir=None, verbose=False, add2temp_files=True, repro20=False, trmap='VMF3'):
     """ Download products for date 'dt', using the credentials file
         'credentials_file', to the directory 'product_dir' and if needed, add
         them to temp_files list. The function will also decompress the
@@ -333,11 +334,18 @@ def prepare_products(dt, credentials_file, product_dict={}, product_dir=None, ve
                 c, d = dcomp.os_decompress(lfile, True)
                 product_dict[product]['local'] = d
 
-    ## download vmf3 grid
+    trmap = str(trmap).upper().strip()
+    if trmap not in ('VMF1', 'VMF3'):
+        raise ValueError("TRMAP must be VMF1 or VMF3")
+
+    ## download the selected VMF grid
     idoy = int(dt.strftime('%j').lstrip('0'))
     iyear = int(dt.strftime('%Y'))
-    merge_to = os.path.join(product_dir, 'VMFG_{:}.GRD'.format(dt.strftime('%Y%m%d')))
-    vmf3_dict = vmf3.main(**{
+    vmf_module = vmf1 if trmap == 'VMF1' else vmf3
+    vmf_key = trmap.lower()
+    merge_name = 'VMF1_{:}.GRD'.format(dt.strftime('%Y%m%d')) if trmap == 'VMF1' else 'VMFG_{:}.GRD'.format(dt.strftime('%Y%m%d'))
+    merge_to = os.path.join(product_dir, merge_name)
+    vmf_dict = vmf_module.main(**{
         'year': iyear,
         'doy': idoy,
         'output_dir': product_dir,
@@ -348,10 +356,10 @@ def prepare_products(dt, credentials_file, product_dict={}, product_dir=None, ve
         'del_after_merge': True
         })
     has_forecast = False
-    for fn in vmf3_dict:
-        if vmf3_dict[fn]['fc'] != 0:
+    for fn in vmf_dict:
+        if vmf_dict[fn]['fc'] != 0:
             has_forecast = True
-    product_dict['vmf3'] = {'local': merge_to, 'remote': None, 'type': 'forecast' if has_forecast else 'final' }
+    product_dict[vmf_key] = {'local': merge_to, 'remote': None, 'type': 'forecast' if has_forecast else 'final' }
 
     if add2temp_files:
         for k,dct in product_dict.items():
@@ -1291,12 +1299,19 @@ parser = argparse.ArgumentParser(
     Send bug reports to:
     Xanthos Papanikolaou, xanthos@mail.ntua.gr
     Dimitris Anastasiou, danastasiou@mail.ntua.gr
-    Version: 1.6.51 
+    Version: 1.6.66 
     Update history:
             - 1.5.10: 2024-06-17 : Various changes
             - 1.5.51: 2026-06-09 : Add update ts to postgre DB
+            - 1.6.66: 2026-06-17 : Add options for vmf1/vmf3
     First released:        
             January, 2021'''))
+
+parser.add_argument('-v',
+                    '--version',
+                    action='version',
+                    version='%(prog)s {}'.format(VERSION),
+                    help='Show the program version and exit.')
 
 parser.add_argument('-y',
                     '--year',
@@ -1642,7 +1657,7 @@ if __name__ == '__main__':
     products_dict = {}
     while product_download_try < product_download_max_tries and not products_ok:
         #try:
-        products_dict, products_ok = prepare_products(dt, options['config_file'], products_dict, os.getenv('D'), options['verbose'], True, bool(options.get('cod_repro20', False)))
+        products_dict, products_ok = prepare_products(dt, options['config_file'], products_dict, os.getenv('D'), options['verbose'], True, bool(options.get('cod_repro20', False)), options.get('trmap', 'VMF3'))
             ## products downloaded and prepared; break loop
             ## product_download_try = product_download_max_tries + 1
         #except Exception as e:
