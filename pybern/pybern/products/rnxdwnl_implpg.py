@@ -7,7 +7,7 @@ import datetime
 import sys
 import re
 from pybern.products.fileutils.keyholders import extract_key_values
-from pybern.products.downloaders.retrieve import earthscope_access_token, is_earthscope_archive, web_retrieve
+from pybern.products.downloaders.retrieve import earthscope_access_token, http_retrieve, is_cddis_archive, is_earthscope_archive, web_retrieve
 import psycopg2
 import psycopg2.extras
 import locale ## for local datetimes (TREECOMP)
@@ -314,10 +314,19 @@ def download_station_rinex(query_dict, pt, holdings, output_dir=os.getcwd(), bea
 
     ## make a list of candidate RINEX filenames to (try to) download
     possible_rinex = query_dict_to_rinex_list(query_dict, pt)
+    use_cddis = query_dict['protocol'] == 'https' and is_cddis_archive(query_dict['url_domain'])
 
     ## check if any of the possible RINEX files already exist in the specified
     ## location (compressed or not).
     old_rnx = rinex_exists_as(possible_rinex, output_dir)
+    if use_cddis and old_rnx and old_rnx.lower().endswith('.gz'):
+        with open(old_rnx, 'rb') as existing:
+            is_gzip = existing.read(2) == b'\x1f\x8b'
+        if not is_gzip:
+            print('[WRNNG] Removing invalid CDDIS gzip file {:}'.format(old_rnx))
+            os.remove(old_rnx)
+            old_rnx = None
+
     if old_rnx is not None:
         ## well ok, but let's check the file size first before skipping download
         fsz = os.path.getsize(old_rnx) // 1024 ##Kb
@@ -330,6 +339,10 @@ def download_station_rinex(query_dict, pt, holdings, output_dir=os.getcwd(), bea
             holdings[query_dict['mark_name_DSO']]={'local': old_rnx, 'remote': None}
             return
 
+    if use_cddis and (not query_dict['ftp_usname'] or not query_dict['ftp_passwd']):
+        print('[WRNNG] CDDIS download requires Earthdata username and password for station {:}'.format(query_dict['mark_name_DSO']))
+        return
+
     ## iteratively try downloading RINEX files from possible_rinex; stop when
     ## we succed
     for site, prl in possible_rinex.items():
@@ -341,11 +354,20 @@ def download_station_rinex(query_dict, pt, holdings, output_dir=os.getcwd(), bea
             use_active_ftp = True if query_dict['dc_name'] == 'TREECOMP2' else False
             no_check_certificate = query_dict['protocol'] == 'https' and query_dict['url_domain'] == 'www.gein.noa.gr'
             try:
-                if query_dict['protocol'] == 'https' and is_earthscope_archive(query_dict['url_domain']):
-                    bearer_token = bearer_token or earthscope_access_token()
-                status, target, saveas = web_retrieve(remote_fn, save_dir=output_dir, save_as=lfn, username=query_dict['ftp_usname'], password=query_dict['ftp_passwd'], bearer_token=bearer_token, active=use_active_ftp, no_check_certificate=no_check_certificate)
+                if use_cddis:
+                    status, target, saveas = http_retrieve(remote_fn, save_dir=output_dir, save_as=lfn, username=query_dict['ftp_usname'], password=query_dict['ftp_passwd'], earthdata_auth=True, no_check_certificate=no_check_certificate)
+                else:
+                    if query_dict['protocol'] == 'https' and is_earthscope_archive(query_dict['url_domain']):
+                        bearer_token = bearer_token or earthscope_access_token()
+                    status, target, saveas = web_retrieve(remote_fn, save_dir=output_dir, save_as=lfn, username=query_dict['ftp_usname'], password=query_dict['ftp_passwd'], bearer_token=bearer_token, active=use_active_ftp, no_check_certificate=no_check_certificate)
                 verboseprint('[DEBUG] Downloaded remote file {:} to {:}'.format(target, saveas))
                 if status == 0 and os.path.isfile(saveas):
+                    if use_cddis and lfn.lower().endswith('.gz'):
+                        with open(saveas, 'rb') as downloaded:
+                            is_gzip = downloaded.read(2) == b'\x1f\x8b'
+                        if not is_gzip:
+                            os.remove(saveas)
+                            raise RuntimeError('CDDIS returned a non-gzip response; check Earthdata credentials and the archive path')
                     holdings[query_dict['mark_name_DSO']]={'local': saveas, 'remote': target}
                     return
             except Exception as err:

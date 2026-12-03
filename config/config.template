@@ -157,6 +157,9 @@ USE_EPN_EXCLUDE_LIST = YES
 ##+ per line) to be excluded from the processing.
 EXCLUSION_LIST = /home/bpe/tables/sta/GREECE.EXC
 
+## Select mapping function VMF1 or VMF3 (default: VMF3)
+TRMAP = VMF3
+
 ##  If you need to download forecast VMF1 grid files, you will need credentials
 ##+ to access the TUVienna server
 TUWIEN_VMF1_USER =

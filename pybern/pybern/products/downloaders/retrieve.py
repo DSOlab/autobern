@@ -59,6 +59,9 @@ def earthscope_access_token():
 def is_earthscope_archive(url_domain):
     return url_domain in ('data.earthscope.org', 'gage-data.earthscope.org')
 
+def is_cddis_archive(url_domain):
+    return url_domain.lower().rstrip('.') == 'cddis.nasa.gov'
+
 def ftp_retrieve_active(ftpip, path, username, password, remote, local):
     status = 1
     ftp = ftplib.FTP(host=ftpip, user=username, passwd=password, acct='', timeout=10)
